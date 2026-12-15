@@ -1,0 +1,25 @@
+projects:
+  home:
+    repo: git@github.com:swxs/home.git
+    path: home
+    branch: master
+  openapi_auth:
+    repo: git@github.com:swxs/openapi_auth.git
+    path: openapi_auth
+    branch: master
+  openapi_user:
+    repo: git@github.com:swxs/openapi_user.git
+    path: openapi_user
+    branch: master
+  openapi_lock:
+    repo: git@github.com:swxs/openapi_lock.git
+    path: openapi_lock
+    branch: master
+  openapi_file:
+    repo: git@github.com:swxs/openapi_file.git
+    path: openapi_file
+    branch: master
+  mount:
+    repo: git@github.com:swxs/mount.git
+    path: mount
+    branch: master

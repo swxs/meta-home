@@ -1,0 +1,12 @@
+# 子检出在各自仓库里保留历史。这里的六个名字是指向 D:\codehouse\<名字> 的目录联接。
+/home/
+/openapi_auth/
+/openapi_user/
+/openapi_lock/
+/openapi_file/
+/mount/
+/.worktrees/
+
+## .agents
+.scratch/*
+!.scratch/README.md

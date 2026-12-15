@@ -1,0 +1,24 @@
+---
+description: 未经用户同意不得 git commit 或 push
+alwaysApply: true
+---
+
+# Git 提交与推送
+
+未经用户**明确同意**，不得执行 `git commit` 或 `git push`（含 amend、force push）。
+
+## 允许
+
+- 用户明确说「提交」「commit」「push」「推送」等
+- 用户规则中已写明的 commit/PR 流程（且用户已触发该流程）
+
+## 禁止
+
+- 修复完成后默认 commit + push
+- 以「帮你部署」「顺便推送」为由未经确认就推送
+
+## 正确做法
+
+1. 完成代码修改后，说明改动内容
+2. 询问用户是否要 commit / push，或等待用户指令
+3. 仅在用户确认后执行 git 操作
