@@ -13,7 +13,7 @@
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 commit -Message "docs: 约定临时文件位置"
 
 .EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 land -Set celery-async
+  powershell -NoProfile -ExecutionPolicy Bypass -File .worktrees/celery-async/scripts/dev.ps1 land -Set celery-async
 #>
 [CmdletBinding()]
 param(
@@ -37,6 +37,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$LaunchPath = (Get-Location).Path
 
 function Fail([string]$Text) {
     throw $Text
@@ -108,6 +109,19 @@ function Get-PrimaryRoot {
         return (Split-Path -Parent $parent)
     }
     return $checkout
+}
+
+function Test-PathInside {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Root
+    )
+    $full = [System.IO.Path]::GetFullPath($Path).TrimEnd('\', '/')
+    $rootFull = [System.IO.Path]::GetFullPath($Root).TrimEnd('\', '/')
+    if ($full.Equals($rootFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $true
+    }
+    return $full.StartsWith($rootFull + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)
 }
 
 function Get-SetNameFromCheckout {
@@ -184,8 +198,11 @@ function Invoke-Start {
     $primary = Get-PrimaryRoot
     $branch = "$Kind/$Set"
     $createArgs = @('git', 'worktree', 'create', $Set, 'master', '--branch', $branch)
-    foreach ($name in @($Repo)) {
-        if ([string]::IsNullOrWhiteSpace($name)) { continue }
+    $reposToCreate = @($Repo | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($reposToCreate.Count -eq 0) {
+        $reposToCreate = @('.')
+    }
+    foreach ($name in $reposToCreate) {
         $createArgs += @('--repo', $name)
     }
     Invoke-Native -File 'meta' -ArgumentList $createArgs -Cwd $primary
@@ -264,6 +281,11 @@ function Invoke-Land {
     Assert-Slug $setName
 
     $primary = Get-PrimaryRoot
+    $setRoot = Join-Path $primary ".worktrees\$setName"
+    if ((Test-PathInside -Path $LaunchPath -Root $setRoot) -or (Test-PathInside -Path (Get-Location).Path -Root $setRoot)) {
+        Fail "land 要在主检出运行。当前目录在 set 内时，Windows 无法删除这个 set。请回到主检出，再执行 land -Set $setName"
+    }
+
     $repos = Get-SetRepos -Primary $primary -SetName $setName
 
     foreach ($item in $repos) {
@@ -330,6 +352,9 @@ function Invoke-Land {
     Invoke-Native -File 'meta' -ArgumentList @('-r', 'git', 'pull', '--ff-only') -Cwd $primary
     Assert-PrimaryReady $primary
     Invoke-Native -File 'meta' -ArgumentList @('git', 'worktree', 'remove', $setName) -Cwd $primary
+    if (Test-Path -LiteralPath $setRoot) {
+        Fail "set 目录还在：$setRoot"
+    }
     Write-Output "已上线并移除 set：$setName"
 }
 

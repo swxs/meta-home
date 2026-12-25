@@ -37,7 +37,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 start -Set c
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 start -Set login-timeout -Kind fix -Repo home
 ```
 
-`start` 会先同步主检出。不传 `-Repo` 时只建根仓库。`create` 默认带上根仓库。只改子仓库时仍用同一个分支名。`-Set` 只能用小写字母、数字和连字符。
+`start` 会先同步主检出。不传 `-Repo` 时只建根仓库，脚本会带上 `--repo .`。传入子仓库时，`create` 仍会带上根仓库。只改子仓库时仍用同一个分支名。`-Set` 只能用小写字母、数字和连字符。
 
 完成标准：`meta git worktree status <set>` 里，本次改到的仓库都在目标分支上，且该分支从 `master` 长出。
 
@@ -67,11 +67,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 commit -Mess
 
 ## 上线
 
-用户同意上线后，在 set 里运行：
+用户同意上线后，在主检出运行。当前目录不能停在 set 里，否则 Windows 删不掉这个 set。根仓库有改动时，用 set 里的脚本，因为上线前主检出还没有这次改动：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 land -Set <set>
+powershell -NoProfile -ExecutionPolicy Bypass -File .worktrees/<set>/scripts/dev.ps1 land -Set <set>
 ```
+
+根仓库没有改动时，用主检出的 `scripts/dev.ps1`。
 
 脚本按仓库依次执行：
 
