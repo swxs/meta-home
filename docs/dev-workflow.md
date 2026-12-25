@@ -1,6 +1,6 @@
 # 开发流程
 
-改代码、改配置、改文档，都走 meta worktree。主检出只用于阅读和同步。
+改代码、改配置、改文档，都走 meta worktree。主检出只用于阅读和同步。临时文件写到主检出的 `.scratch/<会话编号>`。
 
 开始前先同步主检出：
 
@@ -37,6 +37,14 @@ meta git worktree create login-timeout master --repo home --branch fix/login-tim
 提交和推送都要等用户明确同意。未同意上线前，功能分支可以留在本地。
 
 完成标准：改动只出现在该 set 中；主检出没有本次任务的编辑。
+
+## 临时文件
+
+在 set 里开发时，临时文件写到创建该 set 的主检出，路径是主检出根目录下的 `.scratch/<会话编号>`。目录约定仍按 `.scratch/README.md`。
+
+`.worktrees/<set>/.scratch/` 只保留检出里的 `README.md`。会话目录若要在 set 内用相对路径访问，只把该会话目录联接到主检出的同名目录。整个 `.scratch` 保持为 set 自己的目录。
+
+完成标准：本次会话的临时文件都在主检出的 `.scratch/<会话编号>` 中；set 内没有另一份会话目录。
 
 ## 上线
 
