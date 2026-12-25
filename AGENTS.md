@@ -29,13 +29,15 @@ meta-home/
 主检出用于阅读，以及按这个顺序同步：
 
 ```bash
-meta git pull --ff-only
-meta git update
+meta -r git pull --ff-only
+meta -r git update
 ```
 
 `meta git update` 只克隆还没有的项目目录。
 
 跨仓库的 git 用 `meta git`，跨仓库的其他命令用 `meta exec`。
+
+改代码、改配置、改文档前，先读 [docs/dev-workflow.md](docs/dev-workflow.md)。每次改动从 `master` 拉 worktree；开发分支用 `feature/<slug>`，修复分支用 `fix/<slug>`；同一任务里所有仓库用同一个分支名。用户同意上线后，再 rebase 到 `master` 并推送。
 
 ## 重要原则
 
