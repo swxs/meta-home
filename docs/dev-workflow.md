@@ -2,39 +2,58 @@
 
 改代码、改配置、改文档，都走 meta worktree。主检出只用于阅读和同步。临时文件写到主检出的 `.scratch/<会话编号>`。
 
-开始前先同步主检出：
+流程命令一律跑固定脚本，不要临时拼一套 git 步骤：
 
-```bash
-meta -r git pull --ff-only
-meta -r git update
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 <command>
 ```
+
+提交、推送、上线仍要等用户明确同意。同意之后再跑对应命令。
+
+## 同步
+
+在主检出运行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 sync
+```
+
+脚本会检查主检出都在 `master` 且工作区干净，然后执行 `meta -r git pull --ff-only` 和 `meta -r git update`。
 
 完成标准：主检出各仓库与对应 `origin/master` 一致，工作区干净。
 
 ## 开工作树
 
-从工作区根目录创建 set。新分支一律从 `master` 拉出。同一任务里，所有仓库使用同一个分支名。
+在主检出运行。新分支一律从 `master` 拉出。同一任务里，所有仓库使用同一个分支名。
 
 - 开发：`feature/<slug>`
 - 修复：`fix/<slug>`
 
-```bash
+```powershell
 # 开发，只动 home 与 mount
-meta git worktree create celery-async master --repo home --repo mount --branch feature/celery-async
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 start -Set celery-async -Kind feature -Repo home -Repo mount
 
 # 修复
-meta git worktree create login-timeout master --repo home --branch fix/login-timeout
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 start -Set login-timeout -Kind fix -Repo home
 ```
 
-`create` 默认带上根仓库。只改子仓库时仍用同一个 `--branch`。
+`start` 会先同步主检出。不传 `-Repo` 时只建根仓库。`create` 默认带上根仓库。只改子仓库时仍用同一个分支名。`-Set` 只能用小写字母、数字和连字符。
 
 完成标准：`meta git worktree status <set>` 里，本次改到的仓库都在目标分支上，且该分支从 `master` 长出。
 
 ## 在 set 里改
 
-进入 `.worktrees/<set>/` 后再改文件、跑测试、提交。跨仓库 git 用 `meta git`，其他命令用 `meta exec`。
+进入 `.worktrees/<set>/` 后再改文件、跑测试。跨仓库 git 用 `meta git`，其他命令用 `meta exec`。
 
-提交和推送都要等用户明确同意。未同意上线前，功能分支可以留在本地。
+用户同意提交后，在 set 里运行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 commit -Message "说明为什么改"
+```
+
+脚本会提交已跟踪文件的改动。有未跟踪文件时，用 `-Path` 逐个点名，例如 `-Path scripts/dev.ps1`。
+
+未同意上线前，功能分支可以留在本地。
 
 完成标准：改动只出现在该 set 中；主检出没有本次任务的编辑。
 
@@ -48,29 +67,29 @@ meta git worktree create login-timeout master --repo home --branch fix/login-tim
 
 ## 上线
 
-用户同意上线后，把该功能 rebase 到 `master`，再推送。
+用户同意上线后，在 set 里运行：
 
-```bash
-# 在 set 内对应仓库执行
-git fetch origin
-git rebase master
-git push -u origin HEAD
-
-# 若 master 可快进到该分支
-git push origin HEAD:master
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 land -Set <set>
 ```
 
-`master` 只做快进推送。功能分支若因 rebase 改写了已推送历史，先征得用户同意，再用 `--force-with-lease`。
+脚本按仓库依次执行：
 
-完成标准：`origin/master` 包含本次功能提交；主检出随后执行 `meta -r git pull --ff-only` 后与远端一致。
+1. `git fetch origin`，再 rebase 到 `origin/master`
+2. 推送功能分支
+3. 若 `master` 可快进到该分支，执行 `git push origin HEAD:master`
+4. 确认 `origin/master` 已包含本次提交后，删除远端的 `feature/<slug>` 或 `fix/<slug>`
+5. 回到主检出执行 `meta -r git pull --ff-only`
+6. 移除 set
+
+`master` 只做快进推送。rebase 若改写了已推送历史，脚本会停住。用户同意后，再用 `-ForceWithLease` 重跑 `land`。远端分支上若还有没进入 `master` 的提交，脚本不会删除它。
+
+完成标准：`origin/master` 包含本次功能提交；对应的远端功能分支或修复分支已删除；主检出与远端一致；`.worktrees/<set>` 已删除。
 
 ## 收尾
 
-推送完成后移除 set：
+`land` 已经包含移除 set。若上线中途停止，先确认未推送且别处没有的提交已经保留或按用户要求丢弃，再移除：
 
-```bash
-cd ../..
+```powershell
 meta git worktree remove <set>
 ```
-
-完成标准：`.worktrees/<set>` 已删除；未推送且别处没有的提交已经确认保留或按用户要求丢弃。
